@@ -1,0 +1,210 @@
+sql
+CREATE DATABASE student_db;
+
+USE student_db;
+
+CREATE TABLE students (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(100),
+  age INT,
+  course VARCHAR(100)
+);
+
+java
+package model;
+
+public class Student {
+    private int id;
+    private String name;
+    private int age;
+    private String course;
+
+    public Student(int id, String name, int age, String course) {
+        this.id = id;
+        this.name = name;
+        this.age = age;
+        this.course = course;
+    }
+
+    public Student(String name, int age, String course) {
+        this.name = name;
+        this.age = age;
+        this.course = course;
+    }
+
+    public int getId() { return id; }
+    public String getName() { return name; }
+    public int getAge() { return age; }
+    public String getCourse() { return course; }
+}
+
+database logic
+package dao;
+
+import java.sql.*;
+import java.util.*;
+import model.Student;
+
+public class StudentDAO {
+
+    private String url = "jdbc:mysql://localhost:3306/student_db";
+    private String user = "root";
+    private String pass = "password";
+
+    private Connection getConnection() throws Exception {
+        Class.forName("com.mysql.cj.jdbc.Driver");
+        return DriverManager.getConnection(url, user, pass);
+    }
+
+    public void insert(Student s) throws Exception {
+        Connection con = getConnection();
+        PreparedStatement ps = con.prepareStatement(
+            "INSERT INTO students(name,age,course) VALUES(?,?,?)"
+        );
+        ps.setString(1, s.getName());
+        ps.setInt(2, s.getAge());
+        ps.setString(3, s.getCourse());
+        ps.executeUpdate();
+    }
+
+    public List<Student> getAll() throws Exception {
+        List<Student> list = new ArrayList<>();
+        Connection con = getConnection();
+        ResultSet rs = con.createStatement().executeQuery("SELECT * FROM students");
+
+        while(rs.next()){
+            list.add(new Student(
+                rs.getInt("id"),
+                rs.getString("name"),
+                rs.getInt("age"),
+                rs.getString("course")
+            ));
+        }
+        return list;
+    }
+
+    public void delete(int id) throws Exception {
+        Connection con = getConnection();
+        PreparedStatement ps = con.prepareStatement("DELETE FROM students WHERE id=?");
+        ps.setInt(1, id);
+        ps.executeUpdate();
+    }
+}
+
+servlet
+package servlet;
+
+import dao.StudentDAO;
+import model.Student;
+
+import javax.servlet.*;
+import javax.servlet.http.*;
+import java.io.*;
+import java.util.*;
+
+public class StudentServlet extends HttpServlet {
+
+    private StudentDAO dao;
+
+    public void init() {
+        dao = new StudentDAO();
+    }
+
+    protected void doGet(HttpServletRequest req, HttpServletResponse res)
+            throws IOException {
+
+        res.setContentType("text/html");
+        PrintWriter out = res.getWriter();
+
+        try {
+            List<Student> list = dao.getAll();
+
+            out.println("<html><head><link rel='stylesheet' href='style.css'></head><body>");
+            out.println("<h2>Student List</h2>");
+            out.println("<a href='form.html'>Add Student</a>");
+            out.println("<table><tr><th>ID</th><th>Name</th><th>Age</th><th>Course</th><th>Action</th></tr>");
+
+            for(Student s : list){
+                out.println("<tr>");
+                out.println("<td>"+s.getId()+"</td>");
+                out.println("<td>"+s.getName()+"</td>");
+                out.println("<td>"+s.getAge()+"</td>");
+                out.println("<td>"+s.getCourse()+"</td>");
+                out.println("<td><a href='student?action=delete&id="+s.getId()+"'>Delete</a></td>");
+                out.println("</tr>");
+            }
+
+            out.println("</table></body></html>");
+
+        } catch(Exception e){
+            e.printStackTrace();
+        }
+    }
+
+    protected void doPost(HttpServletRequest req, HttpServletResponse res)
+            throws IOException {
+
+        try {
+            String name = req.getParameter("name");
+            int age = Integer.parseInt(req.getParameter("age"));
+            String course = req.getParameter("course");
+
+            dao.insert(new Student(name, age, course));
+
+            res.sendRedirect("student");
+
+        } catch(Exception e){
+            e.printStackTrace();
+        }
+    }
+}
+
+html
+<!DOCTYPE html>
+<html>
+<head>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<h2>Student Management</h2>
+<a href="form.html">Add Student</a><br><br>
+
+<a href="student">View Students</a>
+
+</body>
+</html>
+
+<!DOCTYPE html>
+<html>
+<body>
+
+<h2>Add Student</h2>
+
+<form action="student" method="post">
+Name: <input type="text" name="name"><br>
+Age: <input type="number" name="age"><br>
+Course: <input type="text" name="course"><br>
+<button type="submit">Save</button>
+</form>
+
+</body>
+</html>
+
+css
+body { font-family: Arial; text-align:center; }
+table { margin:auto; border-collapse: collapse; }
+th, td { border:1px solid #ccc; padding:10px; }
+
+xml
+<web-app>
+  <servlet>
+    <servlet-name>StudentServlet</servlet-name>
+    <servlet-class>servlet.StudentServlet</servlet-class>
+  </servlet>
+
+  <servlet-mapping>
+    <servlet-name>StudentServlet</servlet-name>
+    <url-pattern>/student</url-pattern>
+  </servlet-mapping>
+</web-app>
